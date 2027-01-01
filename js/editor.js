@@ -1,6 +1,6 @@
-import { boardRepository } from './repositories/boardRepository.js';
-import { itemRepository } from './repositories/itemRepository.js';
-import { clamp, downloadBlob } from './utils.js';
+import { boardRepository } from "./repositories/boardRepository.js";
+import { itemRepository } from "./repositories/itemRepository.js";
+import { clamp, downloadBlob } from "./utils.js";
 
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE_PX = 8;
@@ -10,16 +10,16 @@ const ITEM_MAX_EDGE = 280;
 const FRAME = 8; // white border around each photo, in px
 
 const $ = (sel) => document.querySelector(sel);
-const home = $('#home');
-const editor = $('#editor');
-const viewport = $('#viewport');
-const world = $('#world');
-const boardEl = $('#board');
-const titleEl = $('#board-title');
-const fileInput = $('#file-input');
-const hint = $('#pin-hint');
-const exportDialog = $('#export-dialog');
-const shareBtn = $('#share-btn');
+const home = $("#home");
+const editor = $("#editor");
+const viewport = $("#viewport");
+const world = $("#world");
+const boardEl = $("#board");
+const titleEl = $("#board-title");
+const fileInput = $("#file-input");
+const hint = $("#pin-hint");
+const exportDialog = $("#export-dialog");
+const shareBtn = $("#share-btn");
 
 let board = null;
 let onClosed = () => {};
@@ -32,18 +32,19 @@ let pinch = null; // two-pointer gesture
 let offerId = null; // item currently showing its hover pin
 let zTop = 0;
 
-viewport.addEventListener('pointerdown', onPointerDown);
-viewport.addEventListener('pointermove', onPointerMove);
-viewport.addEventListener('pointerup', onPointerEnd);
-viewport.addEventListener('pointercancel', onPointerEnd);
-viewport.addEventListener('wheel', onWheel, { passive: false });
-fileInput.addEventListener('change', onFilesPicked);
-$('#back').addEventListener('click', closeEditor);
-$('#done').addEventListener('click', openExport);
-$('#download-btn').addEventListener('click', downloadPng);
-shareBtn.addEventListener('click', sharePng);
-$('#close-export').addEventListener('click', () => exportDialog.close());
-window.addEventListener('resize', () => board && applyView());
+viewport.addEventListener("pointerdown", onPointerDown);
+viewport.addEventListener("pointermove", onPointerMove);
+viewport.addEventListener("pointerup", onPointerEnd);
+viewport.addEventListener("pointercancel", onPointerEnd);
+viewport.addEventListener("contextmenu", (e) => e.preventDefault());
+viewport.addEventListener("wheel", onWheel, { passive: false });
+fileInput.addEventListener("change", onFilesPicked);
+$("#back").addEventListener("click", closeEditor);
+$("#done").addEventListener("click", openExport);
+$("#download-btn").addEventListener("click", downloadPng);
+shareBtn.addEventListener("click", sharePng);
+$("#close-export").addEventListener("click", () => exportDialog.close());
+window.addEventListener("resize", () => board && applyView());
 
 /* ---------- Open / close ---------- */
 
@@ -66,8 +67,8 @@ export async function openBoard(boardId, onClose) {
   zTop = list.reduce((max, item) => Math.max(max, item.zIndex), 0);
   list.forEach(addNode);
 
-  home.classList.remove('active');
-  editor.classList.add('active');
+  home.classList.remove("active");
+  editor.classList.add("active");
   fitBoard();
 }
 
@@ -75,8 +76,8 @@ async function closeEditor() {
   clearNodes();
   board = null;
   exportDialog.close();
-  editor.classList.remove('active');
-  home.classList.add('active');
+  editor.classList.remove("active");
+  home.classList.add("active");
   await onClosed();
 }
 
@@ -104,9 +105,12 @@ function fitBoard() {
   const r = viewport.getBoundingClientRect();
   const pad = 40;
   const scale = clamp(
-    Math.min((r.width - pad * 2) / board.width, (r.height - pad * 2) / board.height),
+    Math.min(
+      (r.width - pad * 2) / board.width,
+      (r.height - pad * 2) / board.height,
+    ),
     MIN_SCALE,
-    1
+    1,
   );
   view = {
     scale,
@@ -143,20 +147,24 @@ function onWheel(e) {
 function addNode(item) {
   items.set(item.id, item);
 
-  const el = document.createElement('div');
-  el.className = 'item';
+  const el = document.createElement("div");
+  el.className = "item";
   el.dataset.id = item.id;
 
-  const img = document.createElement('img');
+  const img = document.createElement("img");
   const url = URL.createObjectURL(item.blob);
   img.src = url;
-  img.alt = item.name || 'Moodboard image';
+  img.alt = item.name || "Moodboard image";
   img.draggable = false;
 
-  const pin = document.createElement('span');
-  pin.className = 'pin';
-
-  el.append(img, pin);
+  const pin = document.createElement("span");
+  pin.className = "pin";
+  const handle = document.createElement("span");
+  handle.className = "resize-handle";
+  const del = document.createElement("span");
+  del.className = "del";
+  del.textContent = "×";
+  el.append(img, pin, handle, del);
   world.append(el);
   nodes.set(item.id, { el, url });
   placeNode(item);
@@ -170,7 +178,7 @@ function placeNode(item) {
     transform: `translate(${item.x}px, ${item.y}px) rotate(${item.rotation}deg)`,
     zIndex: item.zIndex,
   });
-  el.classList.toggle('pinned', item.pinned);
+  el.classList.toggle("pinned", item.pinned);
 }
 
 /* ---------- Pointer gestures ---------- */
@@ -179,7 +187,12 @@ const point = (e) => ({ x: e.clientX, y: e.clientY });
 
 function onPointerDown(e) {
   if (!board) return;
-  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const delEl = e.target.closest(".del");
+  if (delEl) {
+    deleteItem(delEl.closest(".item").dataset.id);
+    return;
+  }
+  if (e.pointerType === "mouse" && e.button !== 0) return;
 
   viewport.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, point(e));
@@ -187,11 +200,27 @@ function onPointerDown(e) {
   if (pointers.size === 2) return startPinch();
   if (pointers.size > 2) return;
 
-  const pinEl = e.target.closest('.pin');
-  const itemEl = e.target.closest('.item');
+  const pinEl = e.target.closest(".pin");
+  const itemEl = e.target.closest(".item");
+  if (itemEl && e.target.closest(".resize-handle")) {
+    const item = items.get(itemEl.dataset.id);
+    gesture = {
+      type: "resize",
+      id: item.id,
+      start: point(e),
+      origin: { w: item.width, h: item.height },
+      moved: false,
+    };
+    return;
+  }
 
   if (pinEl && itemEl) {
-    gesture = { type: 'pin', id: itemEl.dataset.id, start: point(e), moved: false };
+    gesture = {
+      type: "pin",
+      id: itemEl.dataset.id,
+      start: point(e),
+      moved: false,
+    };
     return;
   }
 
@@ -200,7 +229,7 @@ function onPointerDown(e) {
     const item = items.get(id);
     if (offerId !== id) hidePinOffer();
     gesture = {
-      type: 'item',
+      type: "item",
       id,
       start: point(e),
       origin: { x: item.x, y: item.y },
@@ -213,7 +242,12 @@ function onPointerDown(e) {
   }
 
   hidePinOffer();
-  gesture = { type: 'pan', start: point(e), origin: { x: view.x, y: view.y }, moved: false };
+  gesture = {
+    type: "pan",
+    start: point(e),
+    origin: { x: view.x, y: view.y },
+    moved: false,
+  };
 }
 
 function onPointerMove(e) {
@@ -232,15 +266,23 @@ function onPointerMove(e) {
     clearTimeout(gesture.timer);
   }
 
-  if (gesture.type === 'pan') {
+  if (gesture.type === "pan") {
     view.x = gesture.origin.x + dx;
     view.y = gesture.origin.y + dy;
     applyView();
     return;
   }
-
-  if (gesture.type === 'item' && !gesture.pinOffer) {
+  if (gesture.type === "resize") {
     const item = items.get(gesture.id);
+    const ratio = gesture.origin.w / gesture.origin.h;
+    item.width = clamp(gesture.origin.w + dx / view.scale, 60, 2000);
+    item.height = item.width / ratio;
+    placeNode(item);
+    return;
+  }
+  if (gesture.type === "item") {
+    const item = items.get(gesture.id);
+
     if (item.pinned) return; // stuck images do not move
 
     if (!gesture.dragged) {
@@ -267,14 +309,15 @@ function onPointerEnd(e) {
   if (!g) return;
 
   clearTimeout(g.timer);
-  if (g.type === 'pin' && !g.moved) togglePin(g.id);
-  if (g.type === 'item' && g.dragged) persistPosition(g.id);
+  if (g.type === "pin" && !g.moved) togglePin(g.id);
+  if (g.type === "item" && g.dragged) persistPosition(g.id);
+  if (g.type === "resize") persistSize(g.id);
 }
 
 function startPinch() {
   if (gesture) {
     clearTimeout(gesture.timer);
-    if (gesture.type === 'item' && gesture.dragged) persistPosition(gesture.id);
+    if (gesture.type === "item" && gesture.dragged) persistPosition(gesture.id);
     gesture = null;
   }
   hidePinOffer();
@@ -290,7 +333,11 @@ function startPinch() {
 function updatePinch() {
   const [a, b] = [...pointers.values()].map((p) => toLocal(p));
   const m = mid(a, b);
-  view.scale = clamp(pinch.startScale * (dist(a, b) / pinch.startDist), MIN_SCALE, MAX_SCALE);
+  view.scale = clamp(
+    pinch.startScale * (dist(a, b) / pinch.startDist),
+    MIN_SCALE,
+    MAX_SCALE,
+  );
   view.x = m.x - pinch.anchor.x * view.scale;
   view.y = m.y - pinch.anchor.y * view.scale;
   applyView();
@@ -306,22 +353,22 @@ function showPinOffer(id) {
   const node = nodes.get(id);
   if (!node) return;
 
-  if (gesture?.type === 'item' && gesture.id === id) gesture.pinOffer = true;
+  if (gesture?.type === "item" && gesture.id === id) gesture.pinOffer = true;
 
-  node.el.classList.add('pin-offer');
+  node.el.classList.add("pin-offer");
   offerId = id;
   hint.textContent = items.get(id).pinned
-    ? 'Tap the pin to lift it off the board'
-    : 'Tap the pin to stick it to the board';
-  hint.classList.remove('hidden');
+    ? "Tap the pin to lift it off the board"
+    : "Tap the pin to stick it to the board";
+  hint.classList.remove("hidden");
   navigator.vibrate?.(12);
 }
 
 function hidePinOffer() {
   if (offerId === null) return;
-  nodes.get(offerId)?.el.classList.remove('pin-offer');
+  nodes.get(offerId)?.el.classList.remove("pin-offer");
   offerId = null;
-  hint.classList.add('hidden');
+  hint.classList.add("hidden");
 }
 
 async function togglePin(id) {
@@ -336,7 +383,26 @@ async function togglePin(id) {
 
 function persistPosition(id) {
   const item = items.get(id);
-  itemRepository.update(id, { x: item.x, y: item.y, zIndex: item.zIndex }).catch(console.error);
+  itemRepository
+    .update(id, { x: item.x, y: item.y, zIndex: item.zIndex })
+    .catch(console.error);
+}
+function persistSize(id) {
+  const item = items.get(id);
+  itemRepository
+    .update(id, { width: item.width, height: item.height })
+    .catch(console.error);
+}
+async function deleteItem(id) {
+  const node = nodes.get(id);
+  hidePinOffer();
+  if (node) {
+    node.el.remove();
+    URL.revokeObjectURL(node.url);
+  }
+  nodes.delete(id);
+  items.delete(id);
+  await itemRepository.delete(id);
 }
 
 /* ---------- Adding images ---------- */
@@ -350,7 +416,7 @@ const jitter = () => (Math.random() - 0.5) * 40;
 
 async function onFilesPicked() {
   const files = [...fileInput.files];
-  fileInput.value = '';
+  fileInput.value = "";
   if (!files.length || !board) return;
 
   const drafts = [];
@@ -382,7 +448,7 @@ async function onFilesPicked() {
         pinned: false,
         zIndex: ++zTop,
       };
-    })
+    }),
   );
 
   records.forEach((item) => addNode(item));
@@ -392,21 +458,24 @@ async function onFilesPicked() {
 
 function openExport() {
   hidePinOffer();
-  const probe = new File([new Blob()], 'probe.png', { type: 'image/png' });
+  const probe = new File([new Blob()], "probe.png", { type: "image/png" });
   shareBtn.hidden = !navigator.canShare?.({ files: [probe] });
   exportDialog.showModal();
 }
 
 const slugify = (s) =>
-  s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'moodboard';
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "moodboard";
 
 async function buildPng() {
   const scale = Math.min(2, 4096 / Math.max(board.width, board.height));
-  const canvas = document.createElement('canvas');
+  const canvas = document.createElement("canvas");
   canvas.width = Math.round(board.width * scale);
   canvas.height = Math.round(board.height * scale);
 
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext("2d");
   ctx.fillStyle = board.color;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -418,21 +487,26 @@ async function buildPng() {
     const f = FRAME * scale;
 
     ctx.save();
-    ctx.translate((item.x + item.width / 2) * scale, (item.y + item.height / 2) * scale);
+    ctx.translate(
+      (item.x + item.width / 2) * scale,
+      (item.y + item.height / 2) * scale,
+    );
     ctx.rotate((item.rotation * Math.PI) / 180);
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+    ctx.shadowColor = "rgba(0, 0, 0, 0.28)";
     ctx.shadowBlur = 14 * scale;
     ctx.shadowOffsetY = 6 * scale;
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = "#fff";
     ctx.fillRect(-w / 2, -h / 2, w, h);
-    ctx.shadowColor = 'transparent';
+    ctx.shadowColor = "transparent";
     ctx.drawImage(bitmap, -w / 2 + f, -h / 2 + f, w - f * 2, h - f * 2);
     ctx.restore();
     bitmap.close();
   }
 
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-  return new File([blob], `${slugify(board.name)}.png`, { type: 'image/png' });
+  const blob = await new Promise((resolve) =>
+    canvas.toBlob(resolve, "image/png"),
+  );
+  return new File([blob], `${slugify(board.name)}.png`, { type: "image/png" });
 }
 
 async function downloadPng() {
@@ -446,6 +520,6 @@ async function sharePng() {
   try {
     await navigator.share({ files: [file], title: board.name });
   } catch (err) {
-    if (err.name !== 'AbortError') console.error(err);
+    if (err.name !== "AbortError") console.error(err);
   }
 }
