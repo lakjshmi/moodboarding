@@ -64,18 +64,28 @@ presetSelect.addEventListener("change", () => {
 $("#new-board").addEventListener("click", () => newDialog.showModal());
 $("#cancel-new").addEventListener("click", () => newDialog.close());
 
-$("#create-board").addEventListener("click", async () => {
-  const [width, height] = readSize();
-  const name = $("#board-name").value.trim() || "Untitled board";
-  const board = await boardRepository.create({
-    name,
-    width,
-    height,
-    color: "#fbf8f2",
-  });
-  track("create_board", { width, height });
-  newDialog.close();
-  openBoard(board.id, renderHome);
+let creating = false;
+
+$('#create-board').addEventListener('click', async () => {
+  if (creating) return; // ignore extra taps while a board is being created
+  creating = true;
+  const btn = $('#create-board');
+  btn.disabled = true;
+
+  try {
+    const [width, height] = readSize();
+    const name = $('#board-name').value.trim() || 'Untitled board';
+    const board = await boardRepository.create({ name, width, height, color: '#fbf8f2' });
+    track('create_board', { width, height });
+    newDialog.close();
+    await openBoard(board.id, renderHome);
+  } catch (err) {
+    console.error(err);
+    alert('Could not create the board. Please try again.');
+  } finally {
+    creating = false;
+    btn.disabled = false;
+  }
 });
 
 $("#export-data").addEventListener("click", async () => {

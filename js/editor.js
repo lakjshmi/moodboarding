@@ -86,7 +86,6 @@ async function closeEditor() {
 
 function clearNodes() {
   hidePinOffer();
-  track("pin_toggle", { state: item.pinned ? "pinned" : "unpinned" });
   for (const { el, url } of nodes.values()) {
     el.remove();
     URL.revokeObjectURL(url);
