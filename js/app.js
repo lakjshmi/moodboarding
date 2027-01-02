@@ -1,41 +1,45 @@
-import { boardRepository } from './repositories/boardRepository.js';
-import { exportAllData } from './data/exportAllData.js';
-import { openBoard } from './editor.js';
-import { clamp, downloadBlob } from './utils.js';
+import { track, initClickTracking } from "./analytics.js";
+import { boardRepository } from "./repositories/boardRepository.js";
+import { exportAllData } from "./data/exportAllData.js";
+import { openBoard } from "./editor.js";
+import { clamp, downloadBlob } from "./utils.js";
 
 const $ = (sel) => document.querySelector(sel);
-const boardList = $('#board-list');
-const emptyState = $('#empty-state');
-const newDialog = $('#new-board-dialog');
-const presetSelect = $('#preset');
-const customSize = $('#custom-size');
+const boardList = $("#board-list");
+const emptyState = $("#empty-state");
+const newDialog = $("#new-board-dialog");
+const presetSelect = $("#preset");
+const customSize = $("#custom-size");
+
+initClickTracking();
 
 async function renderHome() {
   const boards = await boardRepository.getAll();
   boards.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   boardList.replaceChildren(...boards.map(renderCard));
-  emptyState.classList.toggle('hidden', boards.length > 0);
+  emptyState.classList.toggle("hidden", boards.length > 0);
 }
 
 function renderCard(board) {
-  const li = document.createElement('li');
-  li.className = 'board-card';
+  const li = document.createElement("li");
+  li.className = "board-card";
 
-  const open = document.createElement('button');
-  open.className = 'board-open';
-  const title = document.createElement('strong');
+  const open = document.createElement("button");
+  open.className = "board-open";
+  const title = document.createElement("strong");
   title.textContent = board.name;
-  const meta = document.createElement('small');
+  const meta = document.createElement("small");
   meta.textContent = `${board.width} × ${board.height}`;
   open.append(title, meta);
-  open.addEventListener('click', () => openBoard(board.id, renderHome));
+  open.addEventListener("click", () => openBoard(board.id, renderHome));
 
-  const del = document.createElement('button');
-  del.className = 'ghost danger';
-  del.textContent = 'Delete';
-  del.addEventListener('click', async () => {
+  const del = document.createElement("button");
+  del.className = "ghost danger";
+  del.textContent = "Delete";
+  del.addEventListener("click", async () => {
     if (!confirm(`Delete "${board.name}" and all its images?`)) return;
     await boardRepository.delete(board.id);
+    track("delete_board");
     renderHome();
   });
 
@@ -44,38 +48,48 @@ function renderCard(board) {
 }
 
 function readSize() {
-  if (presetSelect.value !== 'custom') {
-    return presetSelect.value.split('x').map(Number);
+  if (presetSelect.value !== "custom") {
+    return presetSelect.value.split("x").map(Number);
   }
   return [
-    clamp(Number($('#custom-w').value) || 1080, 100, 8000),
-    clamp(Number($('#custom-h').value) || 1080, 100, 8000),
+    clamp(Number($("#custom-w").value) || 1080, 100, 8000),
+    clamp(Number($("#custom-h").value) || 1080, 100, 8000),
   ];
 }
 
-presetSelect.addEventListener('change', () => {
-  customSize.classList.toggle('hidden', presetSelect.value !== 'custom');
+presetSelect.addEventListener("change", () => {
+  customSize.classList.toggle("hidden", presetSelect.value !== "custom");
 });
 
-$('#new-board').addEventListener('click', () => newDialog.showModal());
-$('#cancel-new').addEventListener('click', () => newDialog.close());
+$("#new-board").addEventListener("click", () => newDialog.showModal());
+$("#cancel-new").addEventListener("click", () => newDialog.close());
 
-$('#create-board').addEventListener('click', async () => {
+$("#create-board").addEventListener("click", async () => {
   const [width, height] = readSize();
-  const name = $('#board-name').value.trim() || 'Untitled board';
-  const board = await boardRepository.create({ name, width, height, color: '#fbf8f2' });
+  const name = $("#board-name").value.trim() || "Untitled board";
+  const board = await boardRepository.create({
+    name,
+    width,
+    height,
+    color: "#fbf8f2",
+  });
+  track("create_board", { width, height });
   newDialog.close();
   openBoard(board.id, renderHome);
 });
 
-$('#export-data').addEventListener('click', async () => {
+$("#export-data").addEventListener("click", async () => {
+  track("export_data");
   const data = await exportAllData();
-  const json = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+
+  const json = new Blob([JSON.stringify(data, null, 2)], {
+    type: "application/json",
+  });
   downloadBlob(json, `moodboard-export-${Date.now()}.json`);
 });
 
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js');
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js");
 }
 
 renderHome();

@@ -1,3 +1,4 @@
+import { track } from "./analytics.js";
 import { boardRepository } from "./repositories/boardRepository.js";
 import { itemRepository } from "./repositories/itemRepository.js";
 import { clamp, downloadBlob } from "./utils.js";
@@ -62,6 +63,7 @@ export async function openBoard(boardId, onClose) {
     backgroundColor: board.color,
   });
   titleEl.textContent = board.name;
+  track("open_board");
 
   const list = await itemRepository.getByBoard(board.id);
   zTop = list.reduce((max, item) => Math.max(max, item.zIndex), 0);
@@ -73,6 +75,7 @@ export async function openBoard(boardId, onClose) {
 }
 
 async function closeEditor() {
+  track("close_board");
   clearNodes();
   board = null;
   exportDialog.close();
@@ -83,6 +86,7 @@ async function closeEditor() {
 
 function clearNodes() {
   hidePinOffer();
+  track("pin_toggle", { state: item.pinned ? "pinned" : "unpinned" });
   for (const { el, url } of nodes.values()) {
     el.remove();
     URL.revokeObjectURL(url);
@@ -311,7 +315,10 @@ function onPointerEnd(e) {
   clearTimeout(g.timer);
   if (g.type === "pin" && !g.moved) togglePin(g.id);
   if (g.type === "item" && g.dragged) persistPosition(g.id);
-  if (g.type === "resize") persistSize(g.id);
+  if (g.type === "resize") {
+    persistSize(g.id);
+    track("resize_image");
+  }
 }
 
 function startPinch() {
@@ -394,6 +401,7 @@ function persistSize(id) {
     .catch(console.error);
 }
 async function deleteItem(id) {
+  track('delete_image');
   const node = nodes.get(id);
   hidePinOffer();
   if (node) {
@@ -450,6 +458,7 @@ async function onFilesPicked() {
       };
     }),
   );
+  track('add_images', { count: records.length });
 
   records.forEach((item) => addNode(item));
 }
@@ -510,11 +519,13 @@ async function buildPng() {
 }
 
 async function downloadPng() {
+  track('download_png');
   const file = await buildPng();
   downloadBlob(file, file.name);
 }
 
 async function sharePng() {
+  track('share_png');
   const file = await buildPng();
   if (!navigator.canShare?.({ files: [file] })) return downloadPng();
   try {
